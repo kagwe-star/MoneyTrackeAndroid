@@ -1,0 +1,57 @@
+name: Build MoneyTracker Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+                              
+       - name: Install Android SDK packages
+         run: |
+           yes | sdkmanager --licenses || true
+                  sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract Android source
+        run: |
+          unzip -q MoneyTrackerAndroid_Source.zip -d source
+
+      - name: Build APK
+        run: |
+          cd source
+          PROJECT=$(find . -name settings.gradle -o -name settings.gradle.kts | head -1)
+          if [ -n "$PROJECT" ]; then
+            cd "$(dirname "$PROJECT")"
+          fi
+
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoneyTracker-APK
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
